@@ -1,4 +1,17 @@
 #cloud-config
+# k3s registry mirror for the in-cluster Harbor (plain HTTP, LAN-only). /etc is a
+# tmpfs overlay on Kairos; write_files applies at install/redeploy and on every
+# boot, so the mirror is always present when k3s starts.
+write_files:
+  - path: /etc/rancher/k3s/registries.yaml
+    owner: 0
+    group: 0
+    permissions: 420
+    content: |
+      mirrors:
+        "harbor.k8s.musikcheck.dk":
+          endpoint:
+            - "http://harbor.k8s.musikcheck.dk"
 install:
     device: /dev/sda
     auto: true
