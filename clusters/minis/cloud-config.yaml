@@ -9,9 +9,32 @@ write_files:
     permissions: 420
     content: |
       mirrors:
+        # in-cluster Harbor: direct pulls of harbor.k8s.musikcheck.dk
         "harbor.k8s.musikcheck.dk":
           endpoint:
             - "http://harbor.k8s.musikcheck.dk"
+        # Harbor pull-through proxy cache projects (public), so docker.io/quay.io
+        # pulls go over the LAN via Harbor instead of direct to the internet.
+        # NOTE: the /v2/<project> path is required (containerd appends the repo
+        # path after the endpoint path).
+        "docker.io":
+          endpoint:
+            - "http://harbor.k8s.musikcheck.dk/v2/dockerhub"
+        "quay.io":
+          endpoint:
+            - "http://harbor.k8s.musikcheck.dk/v2/quay"
+  # /etc is a tmpfs overlay on Kairos and the OS image ships a resolv.conf pointing
+  # at the cluster DNS (10.43.0.10), which makes CoreDNS loop and breaks node DNS.
+  # Pin a real upstream here on every boot.
+  - path: /etc/resolv.conf
+    owner: 0
+    group: 0
+    permissions: 420
+    content: |
+      search svc.cluster.local cluster.local
+      nameserver 192.168.0.1
+      nameserver 1.1.1.1
+      options ndots:5
 install:
     device: /dev/sda
     auto: true
