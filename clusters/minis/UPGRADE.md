@@ -1,14 +1,46 @@
 # Upgrading nodes
 
-## Control Plane and Workers
+_Current fleet channel: Hadron v4.7.0, k3s v1.37.2+k3s1 (see auroraboot-config.yaml
+and kairos-channel.yaml in fleet-infra; nodes upgraded 2026-11-26 via kairos-operator
+NodeOps). Rolling upgrades must step through every intermediate k3s minor, one node at
+a time, starting with minis-32c6._
+
+## Via kairos-operator NodeOp (used for v4.5.0 -> v4.5.2 -> v4.7.0)
+
+One `NodeOp` per node in the `kairos-operator` namespace (`concurrency: 1`, cordon +
+drain, `rebootOnSuccess: true`, `stopOnFailure: true`), e.g.:
+
+```yaml
+spec:
+  image: quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.7.0-k3s-v1.37.2-k3s1
+  nodeSelector:
+    matchLabels:
+      kubernetes.io/hostname: minis-32c6
+  command:
+    - /bin/sh
+    - -c
+    - set -e; mount --rbind /host/dev /dev; mount --rbind /host/run /run; mkdir -p /tmp/empty; mount --bind /tmp/empty /sys/module/realtek; kairos-agent upgrade --source dir:/ --exclude-path /etc/hostname --exclude-path /etc/hosts --exclude-path /etc/resolv.conf --exclude-path /sys --exclude-path /proc --exclude-path /dev --exclude-path /run --exclude-path /host
+```
+
+**IMPORTANT: always pass `--exclude-path /etc/resolv.conf` in the upgrade command.**
+The OS image ships `/etc/resolv.conf` with `nameserver 10.43.0.10` (cluster DNS),
+which makes CoreDNS's `forward . /etc/resolv.conf` loop and crashloop (OOM), taking
+down cluster AND node DNS — on 2026-11-26 this stalled Longhorn replica rebuilds for
+~1h until resolv.conf was restored to `192.168.0.1`/`1.1.1.1` on all nodes. The pin
+lives in `cloud-config.yaml` (`write_files` + `stages.boot` + `after-upgrade-chroot`),
+but the nodes' persisted `/oem/90_custom.yaml` predates the pin — after editing
+cloud-config, re-apply it to the nodes (AuroraBoot redeploy / config re-apply) so the
+boot-stage pin takes effect.
+
+Wait for the NodeOp to reach `phase: Completed`, the node to return `Ready`, and
+Longhorn volumes to be back to `attached/healthy` before starting the next node.
+
+## Manual command
 
 - Drain the node
 - Replace the source parameter as needed, it can be to a custom image as well
-  `kairos-agent upgrade --source oci://quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.4.0-k3s-v1.37.1-k3s1`
-
-_Current fleet channel: Hadron v4.4.0, k3s v1.37.1+k3s1 (see auroraboot-config.yaml
-and kairos-channel.yaml in fleet-infra). Rolling upgrades must step through every
-intermediate k3s minor, one node at a time, starting with minis-32c6._
+  `kairos-agent upgrade --source oci://quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.7.0-k3s-v1.37.2-k3s1`
+  (add `--exclude-path /etc/resolv.conf` here too when using `--source dir:/`)
 
 _The node will reboot_
 
@@ -20,7 +52,7 @@ _The node will reboot_
 
 Run after the active partition is settled:
 
-`kairos-agent upgrade --recovery --source oci://quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.4.0-k3s-v1.37.1-k3s1`
+`kairos-agent upgrade --recovery --source oci://quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.7.0-k3s-v1.37.2-k3s1`
 
 All three nodes had their recovery partitions refreshed to the v4.4.0 Hadron image
 on 2026-11-14. The kairos-operator's NodeOpUpgrade jobs currently crash on these

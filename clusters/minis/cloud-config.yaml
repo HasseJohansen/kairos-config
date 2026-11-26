@@ -138,12 +138,41 @@ stages:
             name: Create data dir
             commands:
                 - mkdir -p /data
+        # The OS image ships /etc/resolv.conf pointing at the cluster DNS
+        # (10.43.0.10), which loops CoreDNS (forward . /etc/resolv.conf -> itself).
+        # Re-pin a real upstream in the upgraded partition on every upgrade.
+        - name: Pin /etc/resolv.conf
+          files:
+            - path: /etc/resolv.conf
+              owner: 0
+              group: 0
+              permissions: 420
+              content: |
+                search svc.cluster.local cluster.local
+                nameserver 192.168.0.1
+                nameserver 1.1.1.1
+                options ndots:5
     initramfs:
         # Mounts the disk under the /data dir during initramfs on each boot, with RW. Extra options can be added to the mount here
         - name: Mount /dev/nvme0n1 under /data
           commands:
             - mount -o rw LABEL=K3SDATA /data
     boot:
+        # Pin /etc/resolv.conf on EVERY boot (explicit stage entry; top-level
+        # write_files only runs from the persisted /oem config, which is stale on
+        # nodes installed before 2026-11-21 and would boot with the image's
+        # cluster-DNS resolv.conf that loops CoreDNS).
+        - name: Pin /etc/resolv.conf
+          files:
+            - path: /etc/resolv.conf
+              owner: 0
+              group: 0
+              permissions: 420
+              content: |
+                search svc.cluster.local cluster.local
+                nameserver 192.168.0.1
+                nameserver 1.1.1.1
+                options ndots:5
         # k3s data-dir is /data/k3s (NVMe); auto-deploy manifests live under it
         - name: Add flux-system namespace manifest
           files:
