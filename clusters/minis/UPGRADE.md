@@ -1,18 +1,18 @@
 # Upgrading nodes
 
-_Current fleet channel: Hadron v4.7.0, k3s v1.37.2+k3s1 (see auroraboot-config.yaml
-and kairos-channel.yaml in fleet-infra; nodes upgraded 2026-11-26 via kairos-operator
+_Current fleet channel: Hadron v4.8.0, k3s v1.37.2+k3s1 (see auroraboot-config.yaml
+and kairos-channel.yaml in fleet-infra; nodes upgraded to v4.8.0 on 2026-12-03 via kairos-operator
 NodeOps). Rolling upgrades must step through every intermediate k3s minor, one node at
 a time, starting with minis-32c6._
 
-## Via kairos-operator NodeOp (used for v4.5.0 -> v4.5.2 -> v4.7.0)
+## Via kairos-operator NodeOp (used for v4.5.0 -> v4.5.2 -> v4.7.0 -> v4.8.0)
 
 One `NodeOp` per node in the `kairos-operator` namespace (`concurrency: 1`, cordon +
 drain, `rebootOnSuccess: true`, `stopOnFailure: true`), e.g.:
 
 ```yaml
 spec:
-  image: quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.7.0-k3s-v1.37.2-k3s1
+  image: quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.8.0-k3s-v1.37.2-k3s1
   nodeSelector:
     matchLabels:
       kubernetes.io/hostname: minis-32c6
@@ -39,7 +39,7 @@ Longhorn volumes to be back to `attached/healthy` before starting the next node.
 
 - Drain the node
 - Replace the source parameter as needed, it can be to a custom image as well
-  `kairos-agent upgrade --source oci://quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.7.0-k3s-v1.37.2-k3s1`
+  `kairos-agent upgrade --source oci://quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.8.0-k3s-v1.37.2-k3s1`
   (add `--exclude-path /etc/resolv.conf` here too when using `--source dir:/`)
 
 _The node will reboot_
@@ -52,10 +52,10 @@ _The node will reboot_
 
 Run after the active partition is settled:
 
-`kairos-agent upgrade --recovery --source oci://quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.7.0-k3s-v1.37.2-k3s1`
+`kairos-agent upgrade --recovery --source oci://quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.8.0-k3s-v1.37.2-k3s1`
 
-All three nodes had their recovery partitions refreshed to the v4.4.0 Hadron image
-on 2026-11-14. The kairos-operator's NodeOpUpgrade jobs currently crash on these
+All three nodes had their recovery partitions refreshed to the v4.8.0 Hadron image
+on 2026-12-03 (NodeOps hadron-v480-rec-*, --recovery, no reboot). The kairos-operator's NodeOpUpgrade jobs currently crash on these
 nodes (the job uses `--source dir:/` and the agent's size walk dies on the
 kernel's `/sys/module/realtek/drivers` readdir EIO) — use the manual command
 until that is fixed upstream.
