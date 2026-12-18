@@ -1,6 +1,6 @@
 listen_addr: :8081
 state_dir: "/storage"
-# Pinned to the channel the fleet currently runs: Hadron v4.9.1, k3s v1.37.3+k3s1.
+# Pinned to the channel the fleet currently runs: Hadron v4.9.3, k3s v1.37.3+k3s1.
 # Bump alongside kairos-channel.yaml in fleet-infra when the fleet upgrades.
-release_version: v4.9.1
-container_image: quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.9.1-k3s-v1.37.3-k3s1
+release_version: v4.9.3
+container_image: quay.io/kairos/hadron:v0.6.3-standard-amd64-generic-v4.9.3-k3s-v1.37.3-k3s1
